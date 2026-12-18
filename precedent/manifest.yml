@@ -1,0 +1,108 @@
+# Run `forge register` once; it adds your app id under `app:`.
+app:
+  runtime:
+    name: nodejs22.x
+  id: ari:cloud:ecosystem::app/42e9c009-699d-42d9-b860-7fcdb483eb67
+
+modules:
+  # Dashboard: Apps -> Precedent in Jira's top nav
+  jira:globalPage:
+    - key: precedent-dashboard
+      title: Precedent
+      resource: ui
+      resolver:
+        function: resolver
+
+  # Related decisions on every issue
+  jira:issuePanel:
+    - key: precedent-issue-panel
+      title: Related decisions
+      icon: https://developer.atlassian.com/platform/forge/images/issue-panel-icon.svg
+      resource: ui
+      resolver:
+        function: resolver
+
+  # Conflict warnings when issues are created or retitled
+  trigger:
+    - key: precedent-issue-trigger
+      function: on-issue
+      events:
+        - avi:jira:created:issue
+        - avi:jira:updated:issue
+
+  # Rovo agent + reusable actions (bonus track: Best Agents)
+  rovo:agent:
+    - key: precedent-agent
+      name: Precedent
+      description: Finds and explains decisions your team already made, and records
+        new ones.
+      prompt: resource:agent-prompt;agent.txt
+      conversationStarters:
+        - Why did we choose this approach?
+        - Have we decided anything about this before?
+        - Record a decision for me
+      actions:
+        - search-decisions
+        - record-decision
+
+  action:
+    - key: search-decisions
+      name: Search past decisions
+      function: search-decisions-fn
+      actionVerb: GET
+      description: Finds recorded team decisions related to a topic or question.
+      inputs:
+        query:
+          title: Topic or question
+          description: A topic or question to find related team decisions.
+          type: string
+          required: true
+    - key: record-decision
+      name: Record a decision
+      function: record-decision-fn
+      actionVerb: CREATE
+      description: Saves a decision with its rationale so the team can find it later.
+      inputs:
+        title:
+          title: Short title
+          description: A short, searchable name for the decision.
+          type: string
+          required: true
+        decision:
+          title: What was decided
+          description: The decision the team made or is considering.
+          type: string
+          required: true
+        rationale:
+          title: Why it was decided
+          description: The reasoning or context behind the decision.
+          type: string
+          required: true
+        status:
+          title: accepted, rejected, proposed or superseded
+          description: The decision's current status.
+          type: string
+          required: false
+
+  function:
+    - key: resolver
+      handler: index.handler
+    - key: on-issue
+      handler: index.onIssue
+    - key: search-decisions-fn
+      handler: index.searchDecisions
+    - key: record-decision-fn
+      handler: index.recordDecision
+
+resources:
+  - key: ui
+    path: static/dashboard/dist
+  - key: agent-prompt
+    path: prompts
+
+permissions:
+  scopes:
+    - storage:app
+    - read:jira-work
+    - write:jira-work
+    - read:jira-user
